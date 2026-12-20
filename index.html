@@ -294,19 +294,21 @@ function pedirToken(prompt = '') {
       }
       token = r.access_token;
       validade = Date.now() + (Number(r.expires_in) - 120) * 1000;
-      sessionStorage.setItem('token', JSON.stringify({ token, validade }));
+      localStorage.setItem('token', JSON.stringify({ token, validade })); // vale 1 hora, mesmo fechando o app
       localStorage.setItem('jaEntrou', '1');
       ok(token);
     };
     clienteToken.error_callback = e => falha(new Error(e?.type === 'popup_closed' ? 'A janela do Google foi fechada.' : 'Não consegui abrir o login do Google.'));
-    clienteToken.requestAccessToken({ prompt });
+    // Com o e-mail já conhecido, o Google não pede para escolher a conta de novo.
+    const email = localStorage.getItem('email');
+    clienteToken.requestAccessToken(email && !prompt ? { prompt, login_hint: email } : { prompt });
   });
 }
 const tokenValido = () => token && Date.now() < validade;
 
 function recuperarToken() {
   try {
-    const s = JSON.parse(sessionStorage.getItem('token'));
+    const s = JSON.parse(localStorage.getItem('token'));
     if (s && Date.now() < s.validade) { token = s.token; validade = s.validade; }
   } catch {}
 }
@@ -454,6 +456,9 @@ $('#botaoEntrar').onclick = async () => {
 
 async function entrou() {
   telaInicial();
+  if (!localStorage.getItem('email')) {
+    drive('about', { fields: 'user(emailAddress)' }).then(r => r.user?.emailAddress && localStorage.setItem('email', r.user.emailAddress)).catch(() => {});
+  }
   try {
     const doDrive = await carregarDoDrive();
     if (doDrive) { estado = juntarEstado(doDrive, estado); guardarLocal(); telaInicial(); }
@@ -468,7 +473,8 @@ $('#sair').onclick = () => {
   if (!confirm('Sair da conta do Google neste app? Seu progresso continua guardado no Drive.')) return;
   if (token) google.accounts.oauth2.revoke(token, () => {});
   token = null;
-  sessionStorage.removeItem('token');
+  localStorage.removeItem('token');
+  localStorage.removeItem('email');
   localStorage.removeItem('jaEntrou');
   localStorage.removeItem('estado');
   estado = { cursos: [], progresso: {} };

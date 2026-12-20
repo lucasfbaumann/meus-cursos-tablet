@@ -4,7 +4,7 @@
 // com o login e devolve os pedaços pedidos (assim dá para pular para qualquer ponto do vídeo).
 // Também guarda a página para o app abrir mais rápido.
 
-const CACHE = 'meus-cursos-v4';
+const CACHE = 'meus-cursos-v5';
 const ARQUIVOS = ['./', './index.html', './manifest.webmanifest', './icone-192.png', './icone-512.png'];
 
 self.addEventListener('install', e => {
@@ -29,7 +29,7 @@ self.addEventListener('fetch', e => {
   if (m) return e.respondWith(video(m[1], url.searchParams, e.request.headers.get('Range')));
   // A página: tenta a versão mais nova pela internet; sem internet, usa a guardada.
   if (e.request.method === 'GET' && ARQUIVOS.some(a => url.pathname.endsWith(a.slice(1)) || url.pathname.endsWith('/'))) {
-    e.respondWith(fetch(e.request).then(r => {
+    e.respondWith(fetch(e.request.url, { cache: 'no-cache' }).then(r => {
       if (r.ok) { const copia = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copia)); }
       return r;
     }).catch(() => caches.match(e.request)));
