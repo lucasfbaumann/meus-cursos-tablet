@@ -92,6 +92,15 @@
   .acoes input[type=checkbox] { width: 20px; height: 20px; }
   .acoes select { background: var(--painel2); border: 1px solid var(--borda); border-radius: 8px; padding: 8px; }
   #erro { margin-top: 14px; }
+  google-cast-launcher { display: inline-block; width: 40px; height: 40px; cursor: pointer;
+    --disconnected-color: var(--suave); --connected-color: var(--destaque); }
+  .tv { aspect-ratio: 16 / 9; max-height: 62vh; width: 100%; background: #000; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 16px; padding: 20px; color: var(--suave); text-align: center; }
+  .tv .nomeTv { font-size: 18px; }
+  .tv .nomeTv b { color: var(--texto); }
+  .tvctl { display: flex; gap: 12px; }
+  .tvctl .btn { min-width: 72px; font-size: 18px; }
+  .tv input[type=range] { width: min(560px, 90%); accent-color: var(--destaque); }
   #erro .btn { margin-top: 8px; }
   .notas { margin-top: 20px; }
   .notas-topo { display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -181,7 +190,17 @@
   </header>
   <main>
     <section class="palco">
-      <video id="video" controls playsinline preload="metadata"></video>
+      <video id="video" controls playsinline preload="metadata" disableremoteplayback></video>
+      <div id="tv" class="tv" hidden>
+        <div class="nomeTv">📺 Transmitindo para <b id="tvNome">a TV</b></div>
+        <div class="tvctl">
+          <button class="btn" id="tvVoltar">↺ 10 s</button>
+          <button class="btn primario" id="tvPlay">⏸</button>
+          <button class="btn" id="tvAvancar">10 s ↻</button>
+        </div>
+        <input type="range" id="tvBarra" min="0" max="100" step="1" value="0">
+        <small id="tvTempo"></small>
+      </div>
       <div class="info">
         <small id="posicao"></small>
         <h2 id="tituloAula"></h2>
@@ -190,6 +209,7 @@
           <button class="btn" id="marcar"></button>
           <button class="btn primario" id="proxima">Próxima →</button>
           <div class="dir">
+            <google-cast-launcher id="castBtn" title="Transmitir para a TV" hidden></google-cast-launcher>
             <label><input type="checkbox" id="auto"> Tocar a próxima</label>
             <label>Velocidade
               <select id="velocidade">
@@ -224,6 +244,8 @@
    (termina com .apps.googleusercontent.com). Veja o LEIA-ME-TABLET.md.
    ====================================================================== */
 const CLIENT_ID = '873385945651-os3j9ij1mhqvco0grderao8mufq8bhrq.apps.googleusercontent.com';
+// Endereço do intermediário que entrega os vídeos para a TV (Chromecast). Vazio = sem botão de transmitir.
+const PROXY = '';
 const PASTA_PADRAO = 'Cursos'; // a janela "Adicionar curso" começa nesta pasta do Drive, se ela existir
 
 const ESCOPOS = 'https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.appdata';
@@ -603,6 +625,7 @@ async function abrirCurso(c) {
 
 function fecharCurso() {
   guardarPosicao(true);
+  if (tv) { tv.sessao.getMediaSession()?.stop(new chrome.cast.media.StopRequest(), () => {}, () => {}); pronto = false; }
   video.pause();
   video.removeAttribute('src');
   video.load();
@@ -632,6 +655,7 @@ async function abrirAula(i, tocar = true) {
   atualizarTela();
   document.querySelector(`.aula[data-i="${i}"]`)?.scrollIntoView({ block: 'nearest' });
 
+  if (tv) return tocarNaTv(i, inicioDa(aula));
   // O vídeo só passa pelo service worker (que coloca o login); sem ele, recarrega a página uma vez.
   if (!navigator.serviceWorker?.controller && !(await garantirServiceWorker().catch(() => false))) {
     return mostrarErro('O app ainda não está pronto para tocar vídeos do Drive. Feche e abra o app de novo (no Chrome).');
@@ -666,14 +690,30 @@ video.addEventListener('loadedmetadata', () => {
   guardarPosicao(true);
 });
 
+// Onde parou: volta 3 segundos para retomar com contexto.
+function inicioDa(aula) {
+  const p = dados.aulas[aula.id];
+  return p?.t > 5 && (!p.d || p.t < p.d - 10) ? Math.max(0, p.t - 3) : 0;
+}
+const tempoAtual = () => tv ? tv.player.currentTime || 0 : video.currentTime || 0;
+const duracaoAtual = () => tv ? tv.player.duration : video.duration;
+function pular(seg) {
+  if (tv) {
+    tv.player.currentTime = Math.max(0, seg);
+    tv.ctl.seek();
+    if (tv.player.isPaused) tv.ctl.playOrPause();
+  } else { video.currentTime = seg; video.play().catch(() => {}); }
+}
+
 function guardarPosicao(forcar) {
-  if (!pronto || !curso || atual < 0 || !isFinite(video.duration)) return;
+  const d = duracaoAtual();
+  if (!pronto || !curso || atual < 0 || !isFinite(d) || !d) return;
   const agora = Date.now();
   if (!forcar && agora - ultimoSalvo < 3000) return;
   ultimoSalvo = agora;
   const p = prog(curso.aulas[atual].id);
-  p.t = video.currentTime;
-  p.d = video.duration;
+  p.t = tempoAtual();
+  p.d = d;
   if (!p.ok && !p.desmarcada && p.t / p.d >= 0.95) p.ok = true;
   salvar();
   atualizarItem(atual);
@@ -685,14 +725,15 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) { guardarPosicao(true); enviarParaDrive(); }
 });
 
-video.addEventListener('ended', () => {
+video.addEventListener('ended', aulaTerminou);
+function aulaTerminou() {
   if (!curso) return;
   const p = prog(curso.aulas[atual].id);
   p.ok = true; p.t = 0; p.desmarcada = false;
   salvar();
   atualizarTela();
   if (dados.auto && atual < curso.aulas.length - 1) abrirAula(atual + 1);
-});
+}
 
 video.addEventListener('error', () => {
   if (!curso || !video.getAttribute('src')) return;
@@ -823,7 +864,7 @@ $('#marcarTempo').onclick = () => {
   const ini = ta.selectionStart, fim = ta.selectionEnd;
   const antes = ta.value.slice(0, ini);
   const quebra = antes && !antes.endsWith('\n') ? '\n' : '';
-  ta.setRangeText(`${quebra}[${formatarTempo(video.currentTime || 0)}] `, ini, fim, 'end');
+  ta.setRangeText(`${quebra}[${formatarTempo(tempoAtual())}] `, ini, fim, 'end');
   ta.focus();
   ta.dispatchEvent(new Event('input'));
 };
@@ -842,7 +883,7 @@ function mostrarMinutos() {
     const b = document.createElement('button');
     b.className = 'btn';
     b.textContent = '▶ ' + m[0];
-    b.onclick = () => { video.currentTime = seg; video.play().catch(() => {}); };
+    b.onclick = () => pular(seg);
     caixa.append(b);
   }
 }
@@ -927,22 +968,136 @@ $('#marcar').onclick = () => {
   atualizarTela();
 };
 $('#auto').onchange = e => { dados.auto = e.target.checked; salvar(); };
-$('#velocidade').onchange = e => { dados.vel = Number(e.target.value); video.playbackRate = dados.vel; salvar(); };
+$('#velocidade').onchange = e => { dados.vel = Number(e.target.value); video.playbackRate = dados.vel; velocidadeNaTv(); salvar(); };
 
 // Teclado (se usar um teclado com o tablet).
 document.addEventListener('keydown', e => {
   if (!curso || e.target.matches('textarea, input, select') || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
-  if (k === ' ') { e.preventDefault(); video.paused ? video.play() : video.pause(); }
-  else if (k === 'arrowright') video.currentTime += 10;
-  else if (k === 'arrowleft') video.currentTime -= 10;
+  if (k === ' ') { e.preventDefault(); if (tv) tv.ctl.playOrPause(); else video.paused ? video.play() : video.pause(); }
+  else if (k === 'arrowright') tv ? pular(tempoAtual() + 10) : video.currentTime += 10;
+  else if (k === 'arrowleft') tv ? pular(tempoAtual() - 10) : video.currentTime -= 10;
   else if (k === 'n') abrirAula(atual + 1);
   else if (k === 'p') abrirAula(atual - 1);
   else if (k === 'm') $('#marcar').click();
   else if (k === 'f') document.fullscreenElement ? document.exitFullscreen() : video.requestFullscreen?.();
 });
 
+/* ---------- Transmitir para a TV (Chromecast) ----------
+   A TV não tem o seu login do Google. Ela recebe o endereço do intermediário (PROXY) com o
+   login temporário (1 hora) e o número do arquivo; o intermediário busca o vídeo no Drive. */
+let tv = null; // { sessao, player, ctl } enquanto transmite
+
+window.__onGCastApiAvailable = disponivel => {
+  if (!disponivel || !PROXY) return;
+  const ctx = cast.framework.CastContext.getInstance();
+  ctx.setOptions({ receiverApplicationId: chrome.cast.media.DEFAULT_MEDIA_RECEIVER_APP_ID, autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED });
+  $('#castBtn').hidden = false;
+  const player = new cast.framework.RemotePlayer();
+  const ctl = new cast.framework.RemotePlayerController(player);
+  const E = cast.framework.RemotePlayerEventType, S = cast.framework.SessionState;
+  ctx.addEventListener(cast.framework.CastContextEventType.SESSION_STATE_CHANGED, e => {
+    if (e.sessionState === S.SESSION_STARTED || e.sessionState === S.SESSION_RESUMED) comecarTv(ctx.getCurrentSession(), player, ctl);
+    else if (e.sessionState === S.SESSION_ENDED) pararTv();
+  });
+  ctl.addEventListener(E.CURRENT_TIME_CHANGED, mostrarTempoTv);
+  ctl.addEventListener(E.DURATION_CHANGED, mostrarTempoTv);
+  ctl.addEventListener(E.IS_PAUSED_CHANGED, () => { $('#tvPlay').textContent = player.isPaused ? '▶' : '⏸'; guardarPosicao(true); });
+};
+
+function comecarTv(sessao, player, ctl) {
+  if (tv) return;
+  const tempoLocal = video.currentTime;
+  const tocandoAqui = curso && video.getAttribute('src') && pronto;
+  guardarPosicao(true);
+  video.pause();
+  tv = { sessao, player, ctl };
+  $('#tvNome').textContent = sessao.getCastDevice()?.friendlyName || 'a TV';
+  video.hidden = true;
+  $('#tv').hidden = false;
+  if (!curso || atual < 0) return;
+  const jaTocando = sessao.getMediaSession();
+  if (jaTocando && jaTocando.media?.contentId?.includes(curso.aulas[atual].idDrive)) { pronto = true; vigiarFim(jaTocando); return; }
+  tocarNaTv(atual, tocandoAqui ? tempoLocal : inicioDa(curso.aulas[atual]));
+}
+
+async function tocarNaTv(i, inicio) {
+  const aula = curso.aulas[i];
+  pronto = false;
+  esconderErro();
+  if (!tokenValido()) {
+    return mostrarErro('Seu login do Google expirou (ele dura 1 hora).', 'Entrar de novo e transmitir', async () => {
+      try { await pedirToken(); tocarNaTv(i, inicio); } catch (e) { mostrarErro(e.message); }
+    });
+  }
+  const url = PROXY.replace(/\/+$/, '') + '/?' + new URLSearchParams({ id: aula.idDrive, t: token });
+  const info = new chrome.cast.media.MediaInfo(url, aula.tipo);
+  info.streamType = chrome.cast.media.StreamType.BUFFERED;
+  info.metadata = new chrome.cast.media.GenericMediaMetadata();
+  info.metadata.title = aula.titulo;
+  info.metadata.subtitle = `${curso.nome} · Aula ${i + 1}`;
+  const pedido = new chrome.cast.media.LoadRequest(info);
+  pedido.currentTime = inicio;
+  pedido.autoplay = true;
+  pedido.playbackRate = dados.vel;
+  try {
+    await tv.sessao.loadMedia(pedido);
+  } catch (e) {
+    if (!tv || atual !== i) return;
+    return mostrarErro('A TV não conseguiu abrir este vídeo.', 'Tentar de novo', () => tocarNaTv(i, inicio));
+  }
+  if (!tv || atual !== i) return;
+  pronto = true;
+  vigiarFim(tv.sessao.getMediaSession());
+}
+
+function vigiarFim(media) {
+  if (!media) return;
+  media.addUpdateListener(vivo => {
+    if (!tv || tv.sessao.getMediaSession() !== media) return;
+    if (media.playerState === chrome.cast.media.PlayerState.IDLE && media.idleReason === chrome.cast.media.IdleReason.FINISHED) {
+      pronto = false;
+      aulaTerminou();
+    } else if (media.playerState === chrome.cast.media.PlayerState.IDLE && media.idleReason === chrome.cast.media.IdleReason.ERROR) {
+      const i = atual, onde = tempoAtual();
+      mostrarErro(tokenValido() ? 'A TV parou de receber o vídeo.' : 'Seu login do Google expirou e a TV parou de receber o vídeo.',
+        'Continuar na TV', async () => { try { if (!tokenValido()) await pedirToken(); tocarNaTv(i, onde); } catch (e) { mostrarErro(e.message); } });
+    }
+  });
+}
+
+function mostrarTempoTv() {
+  if (!tv) return;
+  const t = tv.player.currentTime || 0, d = tv.player.duration || 0;
+  $('#tvTempo').textContent = d ? `${formatarTempo(t)} / ${formatarTempo(d)}` : '';
+  if (d && document.activeElement !== $('#tvBarra')) { $('#tvBarra').max = Math.floor(d); $('#tvBarra').value = Math.floor(t); }
+  guardarPosicao(false);
+}
+
+function velocidadeNaTv() {
+  const media = tv?.sessao.getMediaSession();
+  if (!media) return;
+  tv.sessao.sendMessage('urn:x-cast:com.google.cast.media',
+    { type: 'SET_PLAYBACK_RATE', playbackRate: dados.vel, mediaSessionId: media.mediaSessionId, requestId: Date.now() % 1e9 }).catch(() => {});
+}
+
+function pararTv() {
+  if (!tv) return;
+  guardarPosicao(true);
+  tv = null;
+  pronto = false;
+  $('#tv').hidden = true;
+  video.hidden = false;
+  if (curso && atual >= 0) abrirAula(atual, false); // volta a aula para o tablet, no ponto em que parou na TV
+}
+
+$('#tvPlay').onclick = () => tv?.ctl.playOrPause();
+$('#tvVoltar').onclick = () => tv && pular(tempoAtual() - 10);
+$('#tvAvancar').onclick = () => tv && pular(tempoAtual() + 10);
+$('#tvBarra').addEventListener('change', e => tv && pular(Number(e.target.value)));
+
 iniciar();
 </script>
+<script src="https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1"></script>
 </body>
 </html>
