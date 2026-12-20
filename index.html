@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#171a21">
+<title>Meus Cursos</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-192.png">
+<script src="https://accounts.google.com/gsi/client" async></script>
+<style>
+  :root {
+    --bg: #0f1115; --painel: #171a21; --painel2: #1e222b; --borda: #2a2f3a;
+    --texto: #e7e9ee; --suave: #9aa3b2; --destaque: #4f8cff; --ok: #2fb86f;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--texto);
+    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  button, select, input { font: inherit; color: inherit; }
+  [hidden] { display: none !important; }
+
+  .btn { background: var(--painel2); border: 1px solid var(--borda); border-radius: 10px;
+    padding: 10px 16px; cursor: pointer; min-height: 44px; }
+  .btn:active:not(:disabled) { border-color: var(--destaque); }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .btn.primario { background: var(--destaque); border-color: var(--destaque); color: #fff; }
+  .btn.feito { background: rgba(47,184,111,.15); border-color: var(--ok); color: #7be0a6; }
+  .btn.peq { padding: 6px 12px; font-size: 14px; min-height: 38px; }
+  .barra { height: 6px; background: var(--borda); border-radius: 99px; overflow: hidden; }
+  .barra > i { display: block; height: 100%; background: var(--ok); width: 0; }
+
+  /* Entrar */
+  #entrar { max-width: 560px; margin: 0 auto; padding: 14vh 24px 40px; text-align: center; }
+  #entrar h1 { font-size: 30px; margin: 0 0 12px; }
+  #entrar p { color: var(--suave); }
+  #entrar .btn { margin-top: 12px; font-size: 17px; padding: 12px 22px; }
+  .caixa { margin: 18px 0; padding: 14px 16px; border-radius: 10px; font-size: 14px; text-align: left;
+    background: rgba(255,180,60,.08); border: 1px solid rgba(255,180,60,.35); color: #f1dcb4; }
+  .erro { background: rgba(255,90,90,.12); border-color: rgba(255,90,90,.4); color: #ffb3b3; }
+
+  /* Tela inicial */
+  #inicio { max-width: 1100px; margin: 0 auto; padding: 32px 24px 40px; }
+  .topo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+  .topo h1 { font-size: 28px; margin: 0; flex: 1; }
+  .topo small { color: var(--suave); }
+  #inicio > p { color: var(--suave); }
+  .grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+  .item-curso { position: relative; display: grid; }
+  .cartao { display: flex; flex-direction: column; text-align: left; padding: 0; overflow: hidden; }
+  .capa { position: relative; aspect-ratio: 16 / 9; display: grid; place-items: center; width: 100%;
+    background: linear-gradient(135deg, #1d2840, #1e222b); color: rgba(255,255,255,.22); font-size: 42px; font-weight: 700; }
+  .capa img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .corpo { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; width: 100%; }
+  .cartao .nome { font-weight: 600; font-size: 17px; overflow-wrap: anywhere; }
+  .cartao small { color: var(--suave); font-size: 13px; }
+  .remover { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; padding: 0; border-radius: 50%;
+    background: rgba(15,17,21,.85); border: 1px solid var(--borda); color: var(--suave); font-size: 20px; line-height: 1; }
+  .adicionar { min-height: 180px; display: grid; place-items: center; border-style: dashed; color: var(--suave); font-size: 17px; }
+  .rodape { margin-top: 36px; padding-top: 16px; border-top: 1px solid var(--borda);
+    display: flex; gap: 8px; flex-wrap: wrap; align-items: center; color: var(--suave); font-size: 14px; }
+  .rodape span { flex: 1; min-width: 240px; }
+
+  /* Janela de escolher curso */
+  #janela { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: grid; place-items: center; padding: 20px; z-index: 10; }
+  #janela .quadro { width: min(560px, 100%); max-height: 80vh; display: flex; flex-direction: column;
+    background: var(--painel); border: 1px solid var(--borda); border-radius: 14px; overflow: hidden; }
+  #janela header { padding: 14px 16px; border-bottom: 1px solid var(--borda); display: flex; gap: 10px; align-items: center; }
+  #janela header b { flex: 1; }
+  #janela .caminho { padding: 8px 16px; color: var(--suave); font-size: 13px; border-bottom: 1px solid var(--borda); }
+  #pastas { overflow: auto; }
+  .pasta { display: flex; gap: 10px; align-items: center; padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,.04); }
+  .pasta span { flex: 1; overflow-wrap: anywhere; }
+  .pasta .abrir { background: none; border: 0; color: var(--suave); padding: 8px; font-size: 14px; }
+  #janela .vazio { padding: 20px 16px; color: var(--suave); }
+
+  /* Curso */
+  #app { display: grid; grid-template-rows: auto 1fr; height: 100vh; height: 100dvh; }
+  #app > header { display: flex; align-items: center; gap: 14px; padding: 8px 14px;
+    border-bottom: 1px solid var(--borda); background: var(--painel); }
+  #app > header h1 { font-size: 17px; margin: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #geral { display: flex; align-items: center; gap: 10px; color: var(--suave); font-size: 13px; white-space: nowrap; }
+  #geral .barra { width: 120px; }
+  main { display: grid; grid-template-columns: 1fr 360px; min-height: 0; }
+  .palco { overflow: auto; min-height: 0; }
+  video { display: block; width: 100%; max-height: 62vh; background: #000; }
+  .info { padding: 14px 18px 28px; }
+  .info small { color: var(--suave); }
+  .info h2 { margin: 2px 0 12px; font-size: 20px; }
+  .acoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .acoes .dir { margin-left: auto; display: flex; gap: 14px; align-items: center; color: var(--suave); font-size: 14px; flex-wrap: wrap; }
+  .acoes label { display: flex; align-items: center; gap: 6px; }
+  .acoes input[type=checkbox] { width: 20px; height: 20px; }
+  .acoes select { background: var(--painel2); border: 1px solid var(--borda); border-radius: 8px; padding: 8px; }
+  #erro { margin-top: 14px; }
+  #erro .btn { margin-top: 8px; }
+  .notas { margin-top: 20px; }
+  .notas-topo { display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin-bottom: 6px; color: var(--suave); font-size: 14px; }
+  .notas textarea { width: 100%; min-height: 160px; resize: vertical; background: var(--painel); color: var(--texto);
+    border: 1px solid var(--borda); border-radius: 10px; padding: 10px 12px; font: inherit; line-height: 1.5; }
+  .notas textarea:focus { outline: none; border-color: var(--destaque); }
+  .notas small { display: block; margin-top: 4px; font-size: 13px; }
+  #minutos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  #minutos button { font-size: 13px; padding: 4px 10px; min-height: 32px; }
+
+  aside { border-left: 1px solid var(--borda); background: var(--painel); overflow: auto; min-height: 0; }
+  .modulo { position: sticky; top: 0; z-index: 1; padding: 10px 16px; background: var(--painel2);
+    border-bottom: 1px solid var(--borda); font-weight: 600; font-size: 13px; }
+  .aula { display: flex; gap: 12px; align-items: flex-start; padding: 10px 14px; cursor: pointer;
+    border-bottom: 1px solid rgba(255,255,255,.03); }
+  .aula:active { background: var(--painel2); }
+  .aula.atual { background: rgba(79,140,255,.12); box-shadow: inset 3px 0 var(--destaque); }
+  .mini { position: relative; flex: none; width: 112px; aspect-ratio: 16 / 9; border-radius: 6px; overflow: hidden;
+    background: var(--painel2); border: 1px solid var(--borda); display: grid; place-items: center; color: var(--suave); font-size: 13px; }
+  .mini img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .mini .prog { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(0,0,0,.65); }
+  .mini .prog b { display: block; height: 100%; background: var(--destaque); }
+  .mini .dur { position: absolute; right: 4px; bottom: 6px; padding: 0 4px; border-radius: 3px;
+    background: rgba(0,0,0,.78); color: #fff; font-size: 11px; line-height: 16px; }
+  .mini .selo { position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; border-radius: 50%;
+    display: grid; place-items: center; font-size: 11px; color: #fff; background: var(--ok); }
+  .aula.atual .mini { border-color: var(--destaque); }
+  .aula.atual:not(.ok) .mini .selo { background: var(--destaque); }
+  .aula.ok .mini img { opacity: .55; }
+  .aula .txt { flex: 1; min-width: 0; }
+  .aula .t { font-size: 14px; overflow-wrap: anywhere; }
+  .aula.ok .t { color: var(--suave); }
+  .aula .meta { font-size: 12px; color: var(--suave); margin-top: 2px; }
+
+  #aviso { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 20;
+    background: var(--painel2); border: 1px solid var(--borda); border-radius: 10px; padding: 10px 16px; font-size: 14px; }
+
+  @media (max-width: 900px) {
+    #app { height: auto; min-height: 100vh; }
+    #app > header { flex-wrap: wrap; }
+    main { grid-template-columns: 1fr; }
+    aside { border-left: 0; border-top: 1px solid var(--borda); }
+    #geral .barra { width: 70px; }
+  }
+</style>
+</head>
+<body>
+
+<section id="entrar" hidden>
+  <h1>Meus Cursos</h1>
+  <p>Seus cursos tocam direto do seu Google Drive, sem baixar nada no tablet.</p>
+  <button class="btn primario" id="botaoEntrar">Entrar com o Google</button>
+  <div id="avisoEntrar" class="caixa" hidden></div>
+</section>
+
+<section id="inicio" hidden>
+  <div class="topo">
+    <h1>Meus Cursos</h1>
+    <small id="sinc"></small>
+  </div>
+  <div id="cursos" class="grade"></div>
+  <div class="rodape">
+    <span>Seu progresso e suas anotações ficam guardados no seu Google Drive, numa área escondida que só este app usa.
+      Para trazer o progresso do computador: no app do computador, "Exportar backup"; aqui, "Importar backup".</span>
+    <button class="btn peq" id="exportar">Exportar backup</button>
+    <button class="btn peq" id="importar">Importar backup</button>
+    <button class="btn peq" id="sair">Sair da conta</button>
+    <input type="file" id="arquivoBackup" accept=".json,application/json" hidden>
+  </div>
+</section>
+
+<div id="janela" hidden>
+  <div class="quadro">
+    <header><b>Escolha a pasta do curso no seu Drive</b><button class="btn peq" id="fecharJanela">Fechar</button></header>
+    <div class="caminho"><button class="btn peq" id="subir">← Voltar</button> <span id="caminho"></span></div>
+    <div id="pastas"></div>
+  </div>
+</div>
+
+<div id="app" hidden>
+  <header>
+    <button class="btn" id="voltar">← Cursos</button>
+    <h1 id="nomeCurso"></h1>
+    <div id="geral"><span id="geralTxt"></span><div class="barra"><i id="geralBarra"></i></div></div>
+    <button class="btn peq" id="baixarNotas">Baixar anotações</button>
+  </header>
+  <main>
+    <section class="palco">
+      <video id="video" controls playsinline preload="metadata"></video>
+      <div class="info">
+        <small id="posicao"></small>
+        <h2 id="tituloAula"></h2>
+        <div class="acoes">
+          <button class="btn" id="anterior">← Anterior</button>
+          <button class="btn" id="marcar"></button>
+          <button class="btn primario" id="proxima">Próxima →</button>
+          <div class="dir">
+            <label><input type="checkbox" id="auto"> Tocar a próxima</label>
+            <label>Velocidade
+              <select id="velocidade">
+                <option value="0.75">0,75×</option><option value="1">1×</option>
+                <option value="1.25">1,25×</option><option value="1.5">1,5×</option>
+                <option value="1.75">1,75×</option><option value="2">2×</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div id="erro" class="caixa erro" hidden><div id="erroTxt"></div><button class="btn" id="erroBotao" hidden></button></div>
+        <div class="notas">
+          <div class="notas-topo">
+            <span>Anotações desta aula</span>
+            <button class="btn peq" id="marcarTempo">+ Minuto atual</button>
+          </div>
+          <textarea id="nota" placeholder="Escreva aqui. Fica salvo automaticamente."></textarea>
+          <div id="minutos"></div>
+          <small>Toque num minuto marcado acima, como [12:30], para voltar a esse ponto do vídeo.</small>
+        </div>
+      </div>
+    </section>
+    <aside id="lista"></aside>
+  </main>
+</div>
+
+<div id="aviso" hidden></div>
+
+<script>
+/* ======================================================================
+   CONFIGURAÇÃO: cole aqui o "ID do cliente" criado no Google Cloud
+   (termina com .apps.googleusercontent.com). Veja o LEIA-ME-TABLET.md.
+   ====================================================================== */
+const CLIENT_ID = 'COLE_AQUI_O_ID_DO_CLIENTE.apps.googleusercontent.com';
+const PASTA_PADRAO = 'Cursos'; // a janela "Adicionar curso" começa nesta pasta do Drive, se ela existir
+
+const ESCOPOS = 'https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.appdata';
+const PASTA_MIME = 'application/vnd.google-apps.folder';
+const ARQUIVO_DADOS = 'meus-cursos.json';
+const $ = s => document.querySelector(s);
+const video = $('#video');
+const ordenar = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' }).compare;
+
+let token = null, validade = 0, clienteToken = null;
+// estado = { cursos: [{ nome, id }], progresso: { nome do curso: { aulas: { id: { t, d, ok, desmarcada, nota, m } }, ultima, vel, auto, total } } }
+let estado = { cursos: [], progresso: {} };
+let idArquivoDados = null;
+let curso = null;      // { nome, id, aulas: [{ id, idDrive, modulo, titulo, tamanho, tipo, mini, dur }] }
+let dados = null;      // estado.progresso[curso.nome]
+let atual = -1, pronto = false, ultimoSalvo = 0, retomarEm = null;
+
+/* ---------- Avisos ---------- */
+let tempoAviso;
+function avisar(msg, ms = 3000) {
+  $('#aviso').textContent = msg;
+  $('#aviso').hidden = false;
+  clearTimeout(tempoAviso);
+  tempoAviso = setTimeout(() => { $('#aviso').hidden = true; }, ms);
+}
+function mostrar(tela) {
+  for (const id of ['entrar', 'inicio', 'app']) $('#' + id).hidden = id !== tela;
+}
+
+/* ---------- Login com o Google ---------- */
+function prepararLogin() {
+  if (clienteToken) return true;
+  if (!window.google?.accounts?.oauth2) return false;
+  clienteToken = google.accounts.oauth2.initTokenClient({ client_id: CLIENT_ID, scope: ESCOPOS, callback: () => {} });
+  return true;
+}
+
+// Precisa ser chamado a partir de um toque (o Google abre uma janelinha).
+function pedirToken(prompt = '') {
+  return new Promise((ok, falha) => {
+    if (!prepararLogin()) return falha(new Error('O login do Google ainda não carregou. Confira a internet e tente de novo.'));
+    clienteToken.callback = r => {
+      if (r.error) return falha(new Error(r.error_description || r.error));
+      if (!google.accounts.oauth2.hasGrantedAllScopes(r, ...ESCOPOS.split(' '))) {
+        return falha(new Error('Para funcionar, marque as duas permissões na tela do Google (ver os arquivos do Drive e guardar os dados do app).'));
+      }
+      token = r.access_token;
+      validade = Date.now() + (Number(r.expires_in) - 120) * 1000;
+      sessionStorage.setItem('token', JSON.stringify({ token, validade }));
+      localStorage.setItem('jaEntrou', '1');
+      ok(token);
+    };
+    clienteToken.error_callback = e => falha(new Error(e?.type === 'popup_closed' ? 'A janela do Google foi fechada.' : 'Não consegui abrir o login do Google.'));
+    clienteToken.requestAccessToken({ prompt });
+  });
+}
+const tokenValido = () => token && Date.now() < validade;
+
+function recuperarToken() {
+  try {
+    const s = JSON.parse(sessionStorage.getItem('token'));
+    if (s && Date.now() < s.validade) { token = s.token; validade = s.validade; }
+  } catch {}
+}
+
+class LoginExpirou extends Error {}
+
+async function drive(caminho, params = {}, opcoes = {}) {
+  if (!tokenValido()) throw new LoginExpirou();
+  const base = opcoes.upload ? 'https://www.googleapis.com/upload/drive/v3/' : 'https://www.googleapis.com/drive/v3/';
+  const r = await fetch(base + caminho + '?' + new URLSearchParams(params), {
+    method: opcoes.method || 'GET', body: opcoes.body,
+    headers: { Authorization: 'Bearer ' + token, ...(opcoes.headers || {}) },
+  });
+  if (r.status === 401) { token = null; throw new LoginExpirou(); }
+  if (!r.ok) throw new Error('O Google Drive respondeu com erro ' + r.status);
+  return opcoes.texto ? r.text() : r.json();
+}
+
+async function listarTudo(q, fields) {
+  const itens = [];
+  let pageToken;
+  do {
+    const r = await drive('files', { q, fields: 'nextPageToken,files(' + fields + ')', pageSize: 1000, ...(pageToken ? { pageToken } : {}) });
+    itens.push(...r.files);
+    pageToken = r.nextPageToken;
+  } while (pageToken);
+  return itens;
+}
+const aspas = s => s.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+/* ---------- Dados guardados (progresso e cursos) ---------- */
+// Ficam no tablet (para abrir rápido e funcionar sem internet) e no Drive, na pasta escondida do app
+// (para não perder e, no futuro, juntar com o computador).
+function guardarLocal() { localStorage.setItem('estado', JSON.stringify(estado)); }
+function lerLocal() {
+  try { const e = JSON.parse(localStorage.getItem('estado')); if (e?.progresso) return e; } catch {}
+  return { cursos: [], progresso: {} };
+}
+
+// Em cada aula, vale a alteração mais recente (campo m), como no app do computador.
+function juntarCurso(a, b) {
+  if (!a) return b;
+  if (!b) return a;
+  const r = { ...a, ...b, aulas: { ...a.aulas } };
+  for (const [id, pb] of Object.entries(b.aulas || {})) {
+    const pa = r.aulas[id];
+    r.aulas[id] = !pa ? pb : (pb.m || 0) >= (pa.m || 0) ? { ...pa, ...pb } : { ...pb, ...pa };
+  }
+  return r;
+}
+// Cursos da tela: para cada pasta, vale a mudança mais recente (adicionado ou tirado da tela).
+function juntarEstado(a, b) {
+  const cursos = [...(a.cursos || [])];
+  for (const c of b.cursos || []) {
+    const i = cursos.findIndex(x => x.id === c.id);
+    if (i < 0) cursos.push(c);
+    else if ((c.m || 0) >= (cursos[i].m || 0)) cursos[i] = { ...cursos[i], ...c };
+  }
+  const progresso = { ...a.progresso };
+  for (const [nome, p] of Object.entries(b.progresso || {})) progresso[nome] = juntarCurso(progresso[nome], p);
+  return { cursos, progresso };
+}
+const cursosNaTela = () => estado.cursos.filter(c => !c.removido);
+
+async function carregarDoDrive() {
+  const r = await drive('files', { spaces: 'appDataFolder', q: `name='${ARQUIVO_DADOS}'`, fields: 'files(id)' });
+  idArquivoDados = r.files[0]?.id || null;
+  if (!idArquivoDados) return null;
+  try { return JSON.parse(await drive('files/' + idArquivoDados, { alt: 'media' }, { texto: true })); } catch { return null; }
+}
+
+let envio = null, enviando = false, mudouDuranteEnvio = false;
+function salvar() {
+  estado.alterado = Date.now();
+  guardarLocal();
+  clearTimeout(envio);
+  envio = setTimeout(enviarParaDrive, 4000);
+}
+async function enviarParaDrive() {
+  clearTimeout(envio);
+  if (!tokenValido()) { $('#sinc').textContent = 'Progresso salvo no tablet (entre de novo para guardar no Drive)'; return; }
+  if (enviando) { mudouDuranteEnvio = true; return; }
+  enviando = true;
+  try {
+    const doDrive = await carregarDoDrive();
+    if (doDrive) { estado = juntarEstado(doDrive, estado); if (curso) dados = estado.progresso[curso.nome]; guardarLocal(); }
+    const corpo = JSON.stringify({ app: 'meus-cursos', versao: 1, ...estado });
+    if (idArquivoDados) {
+      await drive('files/' + idArquivoDados, { uploadType: 'media' }, { upload: true, method: 'PATCH', body: corpo, headers: { 'Content-Type': 'application/json' } });
+    } else {
+      const fd = new FormData();
+      fd.append('metadata', new Blob([JSON.stringify({ name: ARQUIVO_DADOS, parents: ['appDataFolder'] })], { type: 'application/json' }));
+      fd.append('file', new Blob([corpo], { type: 'application/json' }));
+      const r = await drive('files', { uploadType: 'multipart', fields: 'id' }, { upload: true, method: 'POST', body: fd });
+      idArquivoDados = r.id;
+    }
+    $('#sinc').textContent = 'Progresso guardado no Drive às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  } catch (e) {
+    $('#sinc').textContent = 'Progresso salvo no tablet (sem conexão com o Drive agora)';
+  } finally {
+    enviando = false;
+    if (mudouDuranteEnvio) { mudouDuranteEnvio = false; salvar(); }
+  }
+}
+
+/* ---------- Início ---------- */
+async function iniciar() {
+  estado = lerLocal();
+  recuperarToken();
+  if ('serviceWorker' in navigator) {
+    try {
+      await navigator.serviceWorker.register('sw.js');
+      await navigator.serviceWorker.ready;
+      // Na primeira visita, espera o service worker assumir a página (ele é quem toca os vídeos).
+      if (!navigator.serviceWorker.controller) {
+        await new Promise(ok => { navigator.serviceWorker.addEventListener('controllerchange', ok, { once: true }); setTimeout(ok, 3000); });
+      }
+    } catch {}
+  }
+  if (CLIENT_ID.startsWith('COLE_AQUI')) {
+    mostrar('entrar');
+    $('#botaoEntrar').disabled = true;
+    $('#avisoEntrar').hidden = false;
+    $('#avisoEntrar').textContent = 'Falta configurar o app: cole o ID do cliente do Google no começo do arquivo index.html (veja o LEIA-ME-TABLET.md).';
+    return;
+  }
+  if (tokenValido()) return entrou();
+  mostrar('entrar');
+  if (localStorage.getItem('jaEntrou')) $('#botaoEntrar').textContent = 'Continuar com o Google';
+}
+
+$('#botaoEntrar').onclick = async () => {
+  $('#avisoEntrar').hidden = true;
+  try { await pedirToken(localStorage.getItem('jaEntrou') ? '' : 'consent'); entrou(); }
+  catch (e) { $('#avisoEntrar').hidden = false; $('#avisoEntrar').textContent = e.message; }
+};
+
+async function entrou() {
+  telaInicial();
+  try {
+    const doDrive = await carregarDoDrive();
+    if (doDrive) { estado = juntarEstado(doDrive, estado); guardarLocal(); telaInicial(); }
+    $('#sinc').textContent = 'Conectado ao seu Google Drive';
+  } catch (e) {
+    if (e instanceof LoginExpirou) return mostrar('entrar');
+    $('#sinc').textContent = 'Sem conexão com o Drive agora';
+  }
+}
+
+$('#sair').onclick = () => {
+  if (!confirm('Sair da conta do Google neste app? Seu progresso continua guardado no Drive.')) return;
+  if (token) google.accounts.oauth2.revoke(token, () => {});
+  token = null;
+  sessionStorage.removeItem('token');
+  localStorage.removeItem('jaEntrou');
+  localStorage.removeItem('estado');
+  estado = { cursos: [], progresso: {} };
+  $('#botaoEntrar').textContent = 'Entrar com o Google';
+  mostrar('entrar');
+};
+
+function limparTitulo(arquivo) {
+  // "003 - Aula 3 Funções.mp4" -> "Aula 3 Funções"
+  return arquivo.replace(/\.[^.]+$/, '').replace(/^\d+\s*[-–._)]\s*/, '').trim() || arquivo;
+}
+
+function telaInicial() {
+  if (curso) fecharCurso();
+  mostrar('inicio');
+  document.title = 'Meus Cursos';
+  const grade = $('#cursos');
+  grade.innerHTML = '';
+  for (const c of cursosNaTela()) {
+    const p = estado.progresso[c.nome] || { aulas: {} };
+    const feitas = Object.values(p.aulas || {}).filter(a => a?.ok).length;
+    const total = p.total || 0;
+    const pct = total ? Math.round(feitas * 100 / total) : 0;
+    const item = document.createElement('div');
+    item.className = 'item-curso';
+    item.innerHTML = '<button class="btn cartao"><div class="capa"><span></span><img alt="" hidden></div>' +
+      '<div class="corpo"><div class="nome"></div><div class="barra"><i></i></div><small></small></div></button>' +
+      '<button class="remover" title="Tirar da tela (não apaga nada)">×</button>';
+    item.querySelector('.capa span').textContent = c.nome.trim().charAt(0).toUpperCase();
+    item.querySelector('.nome').textContent = c.nome;
+    item.querySelector('.barra i').style.width = pct + '%';
+    item.querySelector('small').textContent = total ? `${feitas} de ${total} aulas · ${pct}%` : 'Ainda não aberto';
+    if (c.capa) {
+      const img = item.querySelector('img');
+      img.onload = () => { img.hidden = false; };
+      img.src = c.capa;
+    }
+    item.querySelector('.cartao').onclick = () => abrirCurso(c);
+    item.querySelector('.remover').onclick = () => {
+      if (!confirm(`Tirar "${c.nome}" da tela? Os vídeos e o progresso não são apagados.`)) return;
+      Object.assign(c, { removido: true, m: Date.now() });
+      salvar();
+      telaInicial();
+    };
+    grade.append(item);
+  }
+  const mais = document.createElement('button');
+  mais.className = 'btn adicionar';
+  mais.textContent = '+ Adicionar curso';
+  mais.onclick = abrirJanela;
+  grade.append(mais);
+}
+
+/* ---------- Escolher a pasta de um curso no Drive ---------- */
+let pilha = []; // [{ id, nome }]
+async function abrirJanela() {
+  if (!tokenValido()) { try { await pedirToken(); } catch (e) { return avisar(e.message); } }
+  $('#janela').hidden = false;
+  pilha = [{ id: 'root', nome: 'Meu Drive' }];
+  try {
+    const r = await drive('files', { q: `name='${aspas(PASTA_PADRAO)}' and mimeType='${PASTA_MIME}' and trashed=false`, fields: 'files(id,name)' });
+    if (r.files[0]) pilha.push({ id: r.files[0].id, nome: r.files[0].name });
+  } catch {}
+  mostrarPastas();
+}
+async function mostrarPastas() {
+  const aqui = pilha[pilha.length - 1];
+  $('#caminho').textContent = pilha.map(p => p.nome).join(' / ');
+  $('#subir').disabled = pilha.length < 2;
+  const lista = $('#pastas');
+  lista.innerHTML = '<div class="vazio">Carregando…</div>';
+  let pastas;
+  try {
+    pastas = await listarTudo(`'${aqui.id}' in parents and mimeType='${PASTA_MIME}' and trashed=false`, 'id,name');
+  } catch (e) {
+    lista.innerHTML = '<div class="vazio"></div>';
+    lista.firstChild.textContent = e instanceof LoginExpirou ? 'O login expirou. Feche e toque em "+ Adicionar curso" de novo.' : e.message;
+    return;
+  }
+  pastas.sort((a, b) => ordenar(a.name, b.name));
+  lista.innerHTML = pastas.length ? '' : '<div class="vazio">Nenhuma pasta aqui.</div>';
+  for (const p of pastas) {
+    const el = document.createElement('div');
+    el.className = 'pasta';
+    el.innerHTML = '<span></span><button class="abrir">Ver pastas dentro ›</button><button class="btn peq primario">Adicionar</button>';
+    el.querySelector('span').textContent = '📁 ' + p.name;
+    el.querySelector('.abrir').onclick = () => { pilha.push({ id: p.id, nome: p.name }); mostrarPastas(); };
+    el.querySelector('.primario').onclick = () => adicionarCurso(p);
+    lista.append(el);
+  }
+}
+$('#subir').onclick = () => { if (pilha.length > 1) { pilha.pop(); mostrarPastas(); } };
+$('#fecharJanela').onclick = () => { $('#janela').hidden = true; };
+
+function adicionarCurso(p) {
+  $('#janela').hidden = true;
+  if (cursosNaTela().some(c => c.id === p.id)) return avisar('Esse curso já está na tela.');
+  if (cursosNaTela().some(c => c.nome === p.name)) return avisar('Já existe um curso com esse nome na tela.');
+  estado.cursos = estado.cursos.filter(c => c.id !== p.id);
+  estado.cursos.push({ nome: p.name, id: p.id, m: Date.now() });
+  salvar();
+  telaInicial();
+}
+
+/* ---------- Curso ---------- */
+// Lê os vídeos da pasta do curso e das subpastas (cada subpasta vira um grupo, como no computador).
+async function lerVideos(idPasta, caminho = '') {
+  const itens = await listarTudo(`'${idPasta}' in parents and trashed=false`,
+    'id,name,mimeType,size,thumbnailLink,videoMediaMetadata(durationMillis)');
+  const videos = [];
+  for (const f of itens) {
+    if (f.name.startsWith('.')) continue;
+    if (f.mimeType === PASTA_MIME) videos.push(...await lerVideos(f.id, caminho + f.name + '/'));
+    else if (f.mimeType.startsWith('video/') || /\.(mp4|m4v|webm|mov)$/i.test(f.name)) videos.push({ ...f, caminho: caminho + f.name });
+  }
+  return videos;
+}
+
+async function abrirCurso(c) {
+  if (!tokenValido()) { try { await pedirToken(); } catch (e) { return avisar(e.message); } }
+  avisar('Abrindo o curso…', 15000);
+  let videos;
+  try { videos = await lerVideos(c.id); }
+  catch (e) { return avisar(e instanceof LoginExpirou ? 'O login expirou. Toque no curso de novo.' : 'Não consegui ler a pasta do curso no Drive.'); }
+  $('#aviso').hidden = true;
+  if (!videos.length) return avisar(`Nenhum vídeo encontrado na pasta "${c.nome}" do Drive.`, 5000);
+
+  const aulas = videos.map(f => {
+    const partes = f.caminho.split('/');
+    const arquivo = partes.pop();
+    return {
+      id: f.caminho, idDrive: f.id, modulo: partes.join(' / '), titulo: limparTitulo(arquivo),
+      tamanho: Number(f.size) || 0, tipo: f.mimeType.startsWith('video/') ? f.mimeType : 'video/mp4',
+      mini: f.thumbnailLink || '', dur: Number(f.videoMediaMetadata?.durationMillis) / 1000 || 0,
+    };
+  }).sort((x, y) => (x.modulo !== '') - (y.modulo !== '') || ordenar(x.modulo, y.modulo) || ordenar(x.id, y.id));
+
+  curso = { nome: c.nome, id: c.id, aulas };
+  dados = estado.progresso[c.nome] = Object.assign({ aulas: {}, vel: 1, auto: true }, estado.progresso[c.nome]);
+  dados.total = aulas.length;
+  for (const a of aulas) if (a.dur && !dados.aulas[a.id]?.d) (dados.aulas[a.id] ??= {}).d = a.dur;
+  salvar();
+
+  mostrar('app');
+  $('#nomeCurso').textContent = c.nome;
+  document.title = c.nome + ' · Meus Cursos';
+  $('#velocidade').value = String(dados.vel);
+  $('#auto').checked = dados.auto;
+  montarLista();
+  const i = Math.max(0, aulas.findIndex(a => a.id === dados.ultima));
+  const proxima = aulas.findIndex(a => !dados.aulas[a.id]?.ok);
+  abrirAula(dados.ultima && aulas.some(a => a.id === dados.ultima) ? i : Math.max(0, proxima), false);
+}
+
+function fecharCurso() {
+  guardarPosicao(true);
+  video.pause();
+  video.removeAttribute('src');
+  video.load();
+  // A capa do cartão: a miniatura da aula onde parou.
+  const c = estado.cursos.find(x => x.id === curso.id);
+  if (c && atual >= 0 && curso.aulas[atual].mini) { c.capa = curso.aulas[atual].mini; guardarLocal(); }
+  curso = null; dados = null; atual = -1;
+}
+
+const prog = id => { const p = dados.aulas[id] ??= {}; p.m = Date.now(); return p; };
+
+function urlVideo(aula) {
+  return 'video/' + aula.idDrive + '?' + new URLSearchParams({ t: token, s: aula.tamanho, m: aula.tipo });
+}
+
+async function abrirAula(i, tocar = true) {
+  if (!curso || i < 0 || i >= curso.aulas.length) return;
+  guardarPosicao(true);
+  pronto = false;
+  atual = i;
+  const aula = curso.aulas[i];
+  esconderErro();
+  $('#nota').value = dados.aulas[aula.id]?.nota || '';
+  mostrarMinutos();
+  dados.ultima = aula.id;
+  salvar();
+  atualizarTela();
+  document.querySelector(`.aula[data-i="${i}"]`)?.scrollIntoView({ block: 'nearest' });
+
+  // O vídeo só passa pelo service worker (que coloca o login); sem ele, recarrega a página uma vez.
+  if (!navigator.serviceWorker?.controller) {
+    return mostrarErro('O app ainda não está pronto para tocar vídeos do Drive. Feche e abra o app de novo (no Chrome).');
+  }
+  if (!tokenValido()) {
+    return mostrarErro('Seu login do Google expirou (ele dura 1 hora).', 'Entrar de novo e tocar', async () => {
+      try { await pedirToken(); abrirAula(i, true); } catch (e) { mostrarErro(e.message); }
+    });
+  }
+  video.src = urlVideo(aula);
+  video.poster = aula.mini || '';
+  if (tocar) video.play().catch(() => {});
+}
+
+function mostrarErro(msg, textoBotao, acao) {
+  $('#erroTxt').textContent = msg;
+  $('#erroBotao').hidden = !textoBotao;
+  if (textoBotao) { $('#erroBotao').textContent = textoBotao; $('#erroBotao').onclick = acao; }
+  $('#erro').hidden = false;
+}
+function esconderErro() { $('#erro').hidden = true; }
+
+/* ---------- Progresso ---------- */
+video.addEventListener('loadedmetadata', () => {
+  if (!curso) return;
+  video.playbackRate = dados.vel;
+  const p = dados.aulas[curso.aulas[atual].id];
+  if (retomarEm != null) { video.currentTime = retomarEm; retomarEm = null; }
+  // Volta 3 segundos antes de onde parou, para retomar com contexto.
+  else if (p?.t > 5 && p.t < video.duration - 10) video.currentTime = Math.max(0, p.t - 3);
+  pronto = true;
+  guardarPosicao(true);
+});
+
+function guardarPosicao(forcar) {
+  if (!pronto || !curso || atual < 0 || !isFinite(video.duration)) return;
+  const agora = Date.now();
+  if (!forcar && agora - ultimoSalvo < 3000) return;
+  ultimoSalvo = agora;
+  const p = prog(curso.aulas[atual].id);
+  p.t = video.currentTime;
+  p.d = video.duration;
+  if (!p.ok && !p.desmarcada && p.t / p.d >= 0.95) p.ok = true;
+  salvar();
+  atualizarItem(atual);
+  atualizarResumo();
+}
+video.addEventListener('timeupdate', () => guardarPosicao(false));
+video.addEventListener('pause', () => guardarPosicao(true));
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { guardarPosicao(true); enviarParaDrive(); }
+});
+
+video.addEventListener('ended', () => {
+  if (!curso) return;
+  const p = prog(curso.aulas[atual].id);
+  p.ok = true; p.t = 0; p.desmarcada = false;
+  salvar();
+  atualizarTela();
+  if (dados.auto && atual < curso.aulas.length - 1) abrirAula(atual + 1);
+});
+
+video.addEventListener('error', () => {
+  if (!curso || !video.getAttribute('src')) return;
+  const ondeEstava = video.currentTime || dados.aulas[curso.aulas[atual].id]?.t || 0;
+  const i = atual;
+  if (!tokenValido()) {
+    return mostrarErro('Seu login do Google expirou (ele dura 1 hora).', 'Entrar de novo e continuar', async () => {
+      try { await pedirToken(); retomarEm = ondeEstava; abrirAula(i, true); } catch (e) { mostrarErro(e.message); }
+    });
+  }
+  if (!navigator.onLine) return mostrarErro('Sem internet. Confira o Wi-Fi.', 'Tentar de novo', () => { retomarEm = ondeEstava; abrirAula(i, true); });
+  const ext = curso.aulas[atual].id.split('.').pop().toLowerCase();
+  mostrarErro(ext === 'mov' || ext === 'mkv'
+    ? `O navegador não conseguiu tocar este vídeo (.${ext}). Converta o arquivo para MP4 no computador.`
+    : 'Não consegui tocar este vídeo. Ele pode estar num formato que o tablet não toca (MPEG-TS), ou o Drive ainda está processando o arquivo.',
+    'Tentar de novo', () => { retomarEm = ondeEstava; abrirAula(i, true); });
+});
+
+/* ---------- Tela do curso ---------- */
+function formatarTempo(s) {
+  if (!isFinite(s)) return '';
+  s = Math.round(s);
+  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), seg = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${seg}` : `${m}:${seg}`;
+}
+function duracaoCurta(s) {
+  const min = Math.max(1, Math.round(s / 60));
+  if (min < 60) return min + ' min';
+  const h = Math.floor(min / 60), r = min % 60;
+  return r ? `${h}h${String(r).padStart(2, '0')}` : `${h}h`;
+}
+
+function montarLista() {
+  const lista = $('#lista');
+  lista.innerHTML = '';
+  const temGrupos = curso.aulas.some(a => a.modulo);
+  let grupo = null;
+  curso.aulas.forEach((aula, i) => {
+    if (temGrupos && aula.modulo !== grupo) {
+      grupo = aula.modulo;
+      const cab = document.createElement('div');
+      cab.className = 'modulo';
+      cab.textContent = grupo || 'Introdução';
+      lista.append(cab);
+    }
+    const el = document.createElement('div');
+    el.className = 'aula';
+    el.dataset.i = i;
+    el.innerHTML = '<div class="mini"><span class="num"></span><img alt="" loading="lazy" hidden><i class="prog" hidden><b></b></i>' +
+      '<span class="dur" hidden></span><span class="selo" hidden></span></div>' +
+      '<div class="txt"><div class="t"><span class="tt"></span><span class="ni" hidden> 📝</span></div><div class="meta"></div></div>';
+    el.querySelector('.num').textContent = i + 1;
+    el.querySelector('.tt').textContent = aula.titulo;
+    if (aula.mini) {
+      const img = el.querySelector('img');
+      img.onload = () => { img.hidden = false; };
+      img.referrerPolicy = 'no-referrer';
+      img.src = aula.mini;
+    }
+    el.onclick = () => abrirAula(i);
+    lista.append(el);
+  });
+  atualizarTela();
+}
+
+function atualizarItem(i) {
+  const el = document.querySelector(`.aula[data-i="${i}"]`);
+  if (!el) return;
+  const p = dados.aulas[curso.aulas[i].id] || {};
+  el.classList.toggle('ok', !!p.ok);
+  el.classList.toggle('atual', i === atual);
+  el.querySelector('.ni').hidden = !p.nota;
+  const selo = el.querySelector('.selo');
+  selo.hidden = !p.ok && i !== atual;
+  selo.textContent = p.ok ? '✓' : '▶';
+  const dur = el.querySelector('.dur');
+  dur.hidden = !p.d;
+  dur.textContent = formatarTempo(p.d);
+  const emAndamento = !p.ok && p.t > 5 && p.d;
+  const barra = el.querySelector('.prog');
+  barra.hidden = !emAndamento;
+  if (emAndamento) barra.firstChild.style.width = (p.t / p.d * 100) + '%';
+  el.querySelector('.meta').textContent = `Aula ${i + 1}` + (p.ok ? ' · Assistida' : emAndamento ? ` · Parou em ${formatarTempo(p.t)}` : '');
+}
+
+function atualizarResumo() {
+  const ok = a => dados.aulas[a.id]?.ok;
+  const total = curso.aulas.length, feitas = curso.aulas.filter(ok).length;
+  const pct = Math.round(feitas * 100 / total);
+  const todasConhecidas = curso.aulas.every(a => dados.aulas[a.id]?.d);
+  const falta = curso.aulas.filter(a => !ok(a))
+    .reduce((s, a) => { const p = dados.aulas[a.id] || {}; return s + Math.max(0, (p.d || 0) - (p.t || 0)); }, 0);
+  let texto = `${feitas} de ${total} · ${pct}%`;
+  if (feitas < total && falta >= 60) texto += ` · faltam ${todasConhecidas ? '' : '~'}${duracaoCurta(falta)}`;
+  $('#geralTxt').textContent = texto;
+  $('#geralBarra').style.width = pct + '%';
+  if (atual >= 0) {
+    const assistida = ok(curso.aulas[atual]);
+    $('#marcar').textContent = assistida ? '✓ Assistida' : 'Marcar como assistida';
+    $('#marcar').classList.toggle('feito', !!assistida);
+  }
+}
+
+function atualizarTela() {
+  curso.aulas.forEach((_, i) => atualizarItem(i));
+  atualizarResumo();
+  if (atual < 0) return;
+  const aula = curso.aulas[atual];
+  $('#posicao').textContent = (aula.modulo ? aula.modulo + ' · ' : '') + `Aula ${atual + 1} de ${curso.aulas.length}`;
+  $('#tituloAula').textContent = aula.titulo;
+  $('#anterior').disabled = atual === 0;
+  $('#proxima').disabled = atual === curso.aulas.length - 1;
+}
+
+/* ---------- Anotações ---------- */
+$('#nota').addEventListener('input', () => {
+  if (!curso) return;
+  const p = prog(curso.aulas[atual].id);
+  const texto = $('#nota').value;
+  p.nota = texto.trim() ? texto : '';
+  salvar();
+  atualizarItem(atual);
+  mostrarMinutos();
+});
+
+$('#marcarTempo').onclick = () => {
+  const ta = $('#nota');
+  const ini = ta.selectionStart, fim = ta.selectionEnd;
+  const antes = ta.value.slice(0, ini);
+  const quebra = antes && !antes.endsWith('\n') ? '\n' : '';
+  ta.setRangeText(`${quebra}[${formatarTempo(video.currentTime || 0)}] `, ini, fim, 'end');
+  ta.focus();
+  ta.dispatchEvent(new Event('input'));
+};
+
+// No tablet, clique duplo no texto é difícil: os minutos marcados viram botões embaixo da anotação.
+function mostrarMinutos() {
+  const caixa = $('#minutos');
+  caixa.innerHTML = '';
+  const re = /\[(?:(\d+):)?(\d{1,2}):(\d{2})\]/g;
+  let m;
+  const vistos = new Set();
+  while ((m = re.exec($('#nota').value))) {
+    if (vistos.has(m[0])) continue;
+    vistos.add(m[0]);
+    const seg = Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3]);
+    const b = document.createElement('button');
+    b.className = 'btn';
+    b.textContent = '▶ ' + m[0];
+    b.onclick = () => { video.currentTime = seg; video.play().catch(() => {}); };
+    caixa.append(b);
+  }
+}
+
+$('#baixarNotas').onclick = () => {
+  let texto = `Anotações: ${curso.nome}\n`, grupo = null, alguma = false;
+  curso.aulas.forEach((a, i) => {
+    const nota = dados.aulas[a.id]?.nota;
+    if (!nota) return;
+    alguma = true;
+    if (a.modulo !== grupo) { grupo = a.modulo; if (grupo) texto += `\n===== ${grupo} =====\n`; }
+    texto += `\nAula ${i + 1}: ${a.titulo}\n${nota.trim()}\n`;
+  });
+  if (!alguma) return avisar('Você ainda não fez anotações neste curso.');
+  baixarArquivo(`${curso.nome} - anotações.txt`, '\ufeff' + texto.replace(/\n/g, '\r\n'), 'text/plain;charset=utf-8');
+};
+
+function baixarArquivo(nome, conteudo, tipo) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([conteudo], { type: tipo }));
+  a.download = nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w .()-]/g, '_');
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+/* ---------- Backup (mesmo formato do app do computador) ---------- */
+$('#exportar').onclick = () => {
+  if (!Object.keys(estado.progresso).length) return avisar('Ainda não há progresso para exportar.');
+  const hoje = new Date().toISOString().slice(0, 10);
+  baixarArquivo(`meus-cursos-backup-${hoje}.json`, JSON.stringify({ app: 'meus-cursos', versao: 1, cursos: estado.progresso }), 'application/json');
+};
+$('#importar').onclick = () => $('#arquivoBackup').click();
+$('#arquivoBackup').addEventListener('change', async e => {
+  const arquivo = e.target.files[0];
+  e.target.value = '';
+  if (!arquivo) return;
+  let backup;
+  try { backup = JSON.parse(await arquivo.text()); } catch { return avisar('Esse arquivo não é um backup válido.'); }
+  if (backup?.app !== 'meus-cursos' || typeof backup.cursos !== 'object') return avisar('Esse arquivo não é um backup do Meus Cursos.');
+  let n = 0;
+  const agora = Date.now();
+  for (const [nome, novo] of Object.entries(backup.cursos)) {
+    if (!novo || typeof novo.aulas !== 'object') continue;
+    estado.progresso[nome] = estado.progresso[nome] ? mesclar(estado.progresso[nome], novo) : novo;
+    for (const a of Object.values(estado.progresso[nome].aulas)) if (a && typeof a === 'object') a.m = agora;
+    n++;
+  }
+  salvar();
+  avisar(`Backup importado: ${n} curso(s). O progresso aparece nos cursos com o mesmo nome de pasta.`, 5000);
+  telaInicial();
+});
+
+// Junta o progresso dos dois aparelhos sem perder nada: assistida em qualquer um conta como assistida.
+function mesclar(a, b) {
+  const r = { ...a, ...b, aulas: { ...a.aulas } };
+  for (const [id, pb] of Object.entries(b.aulas)) {
+    const pa = r.aulas[id];
+    if (!pa) { r.aulas[id] = pb; continue; }
+    const m = { ...pa, ...pb, ok: !!(pa.ok || pb.ok), t: Math.max(pa.t || 0, pb.t || 0), d: pa.d || pb.d };
+    if (m.ok) m.desmarcada = false;
+    const notas = [pa.nota, pb.nota].filter(Boolean);
+    if (notas.length === 2 && notas[0] !== notas[1]) {
+      m.nota = notas[0].includes(notas[1]) ? notas[0] : notas[1].includes(notas[0]) ? notas[1] : notas.join('\n---\n');
+    } else if (notas.length) m.nota = notas[0];
+    r.aulas[id] = m;
+  }
+  r.total = Math.max(a.total || 0, b.total || 0);
+  return r;
+}
+
+/* ---------- Controles ---------- */
+$('#voltar').onclick = () => { enviarParaDrive(); telaInicial(); };
+$('#anterior').onclick = () => abrirAula(atual - 1);
+$('#proxima').onclick = () => abrirAula(atual + 1);
+$('#marcar').onclick = () => {
+  const p = prog(curso.aulas[atual].id);
+  p.ok = !p.ok;
+  p.desmarcada = !p.ok;
+  salvar();
+  atualizarTela();
+};
+$('#auto').onchange = e => { dados.auto = e.target.checked; salvar(); };
+$('#velocidade').onchange = e => { dados.vel = Number(e.target.value); video.playbackRate = dados.vel; salvar(); };
+
+// Teclado (se usar um teclado com o tablet).
+document.addEventListener('keydown', e => {
+  if (!curso || e.target.matches('textarea, input, select') || e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === ' ') { e.preventDefault(); video.paused ? video.play() : video.pause(); }
+  else if (k === 'arrowright') video.currentTime += 10;
+  else if (k === 'arrowleft') video.currentTime -= 10;
+  else if (k === 'n') abrirAula(atual + 1);
+  else if (k === 'p') abrirAula(atual - 1);
+  else if (k === 'm') $('#marcar').click();
+  else if (k === 'f') document.fullscreenElement ? document.exitFullscreen() : video.requestFullscreen?.();
+});
+
+iniciar();
+</script>
+</body>
+</html>
