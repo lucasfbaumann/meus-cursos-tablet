@@ -161,6 +161,7 @@
   <div class="topo">
     <h1>Meus Cursos</h1>
     <small id="sinc"></small>
+    <small style="opacity:.5">versão 6</small>
   </div>
   <div id="cursos" class="grade"></div>
   <div class="rodape">
@@ -209,7 +210,7 @@
           <button class="btn" id="marcar"></button>
           <button class="btn primario" id="proxima">Próxima →</button>
           <div class="dir">
-            <google-cast-launcher id="castBtn" title="Transmitir para a TV" hidden></google-cast-launcher>
+            <button class="btn" id="castBtn" title="Transmitir para a TV" hidden>📺 Transmitir</button>
             <label><input type="checkbox" id="auto"> Tocar a próxima</label>
             <label>Velocidade
               <select id="velocidade">
@@ -993,12 +994,21 @@ document.addEventListener('keydown', e => {
    A TV não tem o seu login do Google. Ela recebe o endereço do intermediário (PROXY) com o
    login temporário (1 hora) e o número do arquivo; o intermediário busca o vídeo no Drive. */
 let tv = null; // { sessao, player, ctl } enquanto transmite
+let castPronto = false;
+$('#castBtn').hidden = !PROXY;
+$('#castBtn').onclick = () => {
+  if (tv) { cast.framework.CastContext.getInstance().endCurrentSession(true); return; }
+  if (!castPronto) return avisar('A transmissão ainda não carregou neste aparelho. Confira a internet, feche e abra o app de novo.', 6000);
+  cast.framework.CastContext.getInstance().requestSession().catch(e => {
+    if (e !== 'cancel') avisar('Não encontrei nenhuma TV. Ela precisa estar ligada e no mesmo Wi-Fi do tablet.', 6000);
+  });
+};
 
 window.__onGCastApiAvailable = disponivel => {
   if (!disponivel || !PROXY) return;
   const ctx = cast.framework.CastContext.getInstance();
   ctx.setOptions({ receiverApplicationId: chrome.cast.media.DEFAULT_MEDIA_RECEIVER_APP_ID, autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED });
-  $('#castBtn').hidden = false;
+  castPronto = true;
   const player = new cast.framework.RemotePlayer();
   const ctl = new cast.framework.RemotePlayerController(player);
   const E = cast.framework.RemotePlayerEventType, S = cast.framework.SessionState;
@@ -1021,6 +1031,7 @@ function comecarTv(sessao, player, ctl) {
   $('#tvNome').textContent = sessao.getCastDevice()?.friendlyName || 'a TV';
   video.hidden = true;
   $('#tv').hidden = false;
+  $('#castBtn').textContent = '📺 Parar de transmitir';
   if (!curso || atual < 0) return;
   const jaTocando = sessao.getMediaSession();
   if (jaTocando && jaTocando.media?.contentId?.includes(curso.aulas[atual].idDrive)) { pronto = true; vigiarFim(jaTocando); return; }
@@ -1094,6 +1105,7 @@ function pararTv() {
   pronto = false;
   $('#tv').hidden = true;
   video.hidden = false;
+  $('#castBtn').textContent = '📺 Transmitir';
   if (curso && atual >= 0) abrirAula(atual, false); // volta a aula para o tablet, no ponto em que parou na TV
 }
 

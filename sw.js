@@ -4,7 +4,7 @@
 // com o login e devolve os pedaços pedidos (assim dá para pular para qualquer ponto do vídeo).
 // Também guarda a página para o app abrir mais rápido.
 
-const CACHE = 'meus-cursos-v5';
+const CACHE = 'meus-cursos-v6';
 const ARQUIVOS = ['./', './index.html', './manifest.webmanifest', './icone-192.png', './icone-512.png'];
 
 self.addEventListener('install', e => {
