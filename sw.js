@@ -4,7 +4,7 @@
 // com o login e devolve os pedaços pedidos (assim dá para pular para qualquer ponto do vídeo).
 // Também guarda a página para o app abrir mais rápido.
 
-const CACHE = 'meus-cursos-v2';
+const CACHE = 'meus-cursos-v3';
 const ARQUIVOS = ['./', './index.html', './manifest.webmanifest', './icone-192.png', './icone-512.png'];
 
 self.addEventListener('install', e => {
@@ -18,6 +18,9 @@ self.addEventListener('activate', e => {
     await self.clients.claim();
   })());
 });
+
+// A página pede para o service worker assumir quando ele ainda não a controla (ex.: depois de Ctrl+F5).
+self.addEventListener('message', e => { if (e.data === 'assumir') self.clients.claim(); });
 
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
